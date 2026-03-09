@@ -1,0 +1,73 @@
+# Copy this file to terraform.tfvars and fill in your values.
+# NEVER commit terraform.tfvars to version control (it is already in .gitignore).
+#
+# CIDR summary (all non-overlapping):
+#   AWS VPC        10.0.0.0/16  subnet 10.0.1.0/24
+#   GCP VPC 1 hub  10.1.0.0/16  subnet 10.1.1.0/24
+#   GCP VPC 2 spoke 10.2.0.0/16 subnet 10.2.1.0/24
+
+# ─── Cloud Provider Config ────────────────────────────────────────────────────
+
+aws_region     = "us-east-1"
+gcp_project_id = "your-gcp-project-id"
+gcp_region     = "us-east1"
+gcp_zone       = "us-east1-b"
+
+common_tags = {
+  Environment = "dev"
+  ManagedBy   = "terraform"
+}
+
+# ─── AWS VPC ──────────────────────────────────────────────────────────────────
+
+aws_vpc_name        = "aws-vpc"
+aws_vpc_cidr        = "10.0.0.0/16"
+aws_vpc_subnet_cidr = "10.0.1.0/24"
+aws_vpc_subnet_az   = "us-east-1a"
+
+# ─── GCP VPC 1 — Hub (VPN terminates here) ───────────────────────────────────
+
+gcp_vpc1_name        = "gcp-hub-vpc"
+gcp_vpc1_subnet_name = "gcp-hub-subnet"
+gcp_vpc1_subnet_cidr = "10.1.1.0/24"
+
+# ─── GCP VPC 2 — Spoke (nginx instance) ──────────────────────────────────────
+
+gcp_vpc2_name        = "gcp-spoke-vpc"
+gcp_vpc2_subnet_name = "gcp-spoke-subnet"
+gcp_vpc2_subnet_cidr = "10.2.1.0/24"
+
+# ─── GCP VPC Peering ─────────────────────────────────────────────────────────
+
+gcp_peering_name = "hub-spoke-peering"
+
+# ─── HA VPN ──────────────────────────────────────────────────────────────────
+
+vpn_name    = "aws-gcp-ha-vpn"
+gcp_bgp_asn = 65001   # GCP Cloud Router ASN (private range)
+aws_bgp_asn = 64512   # AWS VPN Gateway ASN  (private range)
+
+# Generate strong random secrets: openssl rand -base64 24
+vpn_psk1 = "CHANGE_ME_psk1"
+vpn_psk2 = "CHANGE_ME_psk2"
+vpn_psk3 = "CHANGE_ME_psk3"
+vpn_psk4 = "CHANGE_ME_psk4"
+
+# ─── nginx Instance ───────────────────────────────────────────────────────────
+
+nginx_instance_name = "nginx-server"
+nginx_machine_type  = "e2-micro"
+nginx_network_tag   = "nginx-server"
+
+# CIDRs allowed to SSH in. Default is Google IAP range (use gcloud compute ssh).
+# Add your office IP here if you want direct SSH access.
+allowed_ssh_cidrs = ["35.235.240.0/20"]
+
+# ─── AWS Test Instance ────────────────────────────────────────────────────────
+# SSH via EC2 Instance Connect Endpoint (EICE) — no public IP or bastion required.
+# After apply, retrieve the key and SSH:
+#   terraform output -raw aws_test_instance_private_key > /tmp/aws-test.pem && chmod 600 /tmp/aws-test.pem
+#   ssh -i /tmp/aws-test.pem -o ProxyCommand="aws ec2-instance-connect open-tunnel --instance-id $(terraform output -raw aws_test_instance_id) --remote-port 22 --region <aws_region>" ec2-user@$(terraform output -raw aws_test_instance_id)
+
+aws_test_instance_name = "aws-test-server"
+aws_test_instance_type = "t3.micro"
